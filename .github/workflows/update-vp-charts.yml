@@ -17,7 +17,7 @@ concurrency:
 jobs:
   update:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     env:
       # 加新标的:列表里追加,再在 index.html 加一行链接
       SYMBOLS: '513050.SH 513180.SH 513310.SH 513330.SH 518880.SH 688825.SH 159326.SZ 159915.SZ 160644.SZ 603986.SH 511360.SH 510880.SH 513500.SH 512480.SH 513100.SH 300750.SZ 600900.SH 00700.HK 9988.HK 02513.HK 07709.HK'
@@ -52,7 +52,11 @@ jobs:
             python -m vp --symbol "$SYM" --days 20 --out "../vp_${SYM//./_}.html" \
               || FAILED="$FAILED $SYM"
           done
-          for SYM in $FAILED; do               # 二次补跑: 东财偶发 ~10s 级断连阵发, 隔几分钟再试
+          if [ -n "$FAILED" ]; then            # 二次补跑: 东财偶发 ~10s 级断连阵发, 隔几分钟再试
+            echo "[vp] 首轮失败:$FAILED,等 3 分钟跨过错峰再补"
+            sleep 180
+          fi
+          for SYM in $FAILED; do
             echo "[vp] retry $SYM"
             python -m vp --symbol "$SYM" --days 20 --out "../vp_${SYM//./_}.html" \
               || echo "::warning::$SYM 生成失败(已重试)"
@@ -77,3 +81,4 @@ jobs:
         run: |
           curl -sS -X POST "$LARK_WEBHOOK" -H 'Content-Type: application/json' \
             -d '{"msg_type":"text","content":{"text":"📊 vp-charts 快照已更新(Actions 盘后生成,盘中页面自更新30s)\nhttps://treper.github.io/vp-charts/"}}'
+
